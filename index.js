@@ -134,6 +134,34 @@
     } catch (e) {
       lines.push("scan error: " + e);
     }
+    try {
+      const ex = globalThis.expo && globalThis.expo.modules;
+      let list = "none";
+      if (ex) {
+        let ks = Object.keys(ex);
+        if (!ks.length) ks = Object.getOwnPropertyNames(ex);
+        list = ks.join(", ");
+      }
+      lines.push("expo modules: " + list);
+    } catch (e) {
+      lines.push("expo error: " + e);
+    }
+    try {
+      const p = globalThis.nativeModuleProxy;
+      let list = "none";
+      if (p) {
+        let ks = Object.getOwnPropertyNames(p);
+        list = ks.filter((k) => /doc|pick|file|upload|audio|media|dcd/i.test(k)).join(", ") + " (total " + ks.length + ")";
+      }
+      lines.push("nativeModuleProxy: " + list);
+    } catch (e) {
+      lines.push("nmp error: " + e);
+    }
+    try {
+      lines.push("RestAPI: " + !!findByProps("getAPIBaseURL", "get"));
+    } catch (e) {
+      lines.push("RestAPI error: " + e);
+    }
     return lines.join("\n");
   }
 
