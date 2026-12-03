@@ -68,7 +68,37 @@
     }
   }
 
+  function debugReport() {
+    const lines = [];
+    try {
+      const RN = vendetta.metro.common.ReactNative;
+      const NM = (RN && RN.NativeModules) || {};
+      const keys = Object.keys(NM).filter((k) => /doc|pick|file|upload|audio|media/i.test(k));
+      lines.push("NativeModules: " + keys.join(", "));
+    } catch (e) {
+      lines.push("NativeModules error: " + e);
+    }
+    const names = ["CloudUpload", "DocumentPicker", "UploadManager", "FilePicker", "MediaPicker"];
+    for (const n of names) {
+      let r = false;
+      try { r = !!vendetta.metro.findByName(n, false); } catch (e) {}
+      lines.push("name " + n + ": " + r);
+    }
+    const sets = [
+      ["uploadFile"], ["promptToUpload"], ["pickSingle"], ["pickDocument"],
+      ["pick"], ["CloudUpload"], ["uploadLocalFiles"], ["openDocumentPicker"],
+      ["getDocumentAsync"], ["launchImageLibrary"], ["sendMessage", "uploadAttachments"],
+    ];
+    for (const p of sets) {
+      let m;
+      try { m = findByProps(...p); } catch (e) {}
+      lines.push("props " + p.join("+") + ": " + (m ? Object.keys(m).slice(0, 10).join("/") : "no"));
+    }
+    return lines.join("\n");
+  }
+
   let unregisterCommand;
+  let unregisterDebug;
 
   return {
     onLoad: () => {
@@ -85,9 +115,31 @@
           pickAndSendVoice(ctx.channel.id);
         },
       });
+      unregisterDebug = registerCommand({
+        name: "voicedebug",
+        displayName: "voicedebug",
+        description: "debug report (copies to clipboard)",
+        displayDescription: "debug report (copies to clipboard)",
+        options: [],
+        applicationId: "-1",
+        inputType: 1,
+        type: 1,
+        execute: () => {
+          const report = debugReport();
+          console.log(report);
+          try {
+            const clip = findByProps("setString");
+            if (clip) clip.setString(report);
+            showToast("Report copied");
+          } catch (e) {
+            showToast("Report failed: " + e);
+          }
+        },
+      });
     },
     onUnload: () => {
       if (unregisterCommand) unregisterCommand();
+      if (unregisterDebug) unregisterDebug();
     },
   };
 })()
