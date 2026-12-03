@@ -1,4 +1,4 @@
-(function () {
+  (function () {
   const { findByProps } = vendetta.metro;
   const { registerCommand } = vendetta.commands;
   const { showToast } = vendetta.ui.toasts;
