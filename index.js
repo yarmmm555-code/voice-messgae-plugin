@@ -29,6 +29,23 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
+  function errText(e) {
+    try {
+      if (e && e.message) return String(e.message);
+      if (e && e.body) return (e.status || "") + " " + JSON.stringify(e.body).slice(0, 300);
+      return JSON.stringify(e).slice(0, 300);
+    } catch (x) {
+      return String(e);
+    }
+  }
+
+  function copyText(t) {
+    try {
+      const clip = findByProps("setString");
+      if (clip) clip.setString(t);
+    } catch (x) {}
+  }
+
   function getPending(channelId) {
     let store;
     try { store = findByStoreName("UploadAttachmentStore"); } catch (e) {}
@@ -97,8 +114,10 @@
       try { upload.removeFromMsgDraft(); } catch (e) {}
       showToast("تم إرسال الرسالة الصوتية ✅");
     } catch (e) {
-      showToast("فشل: " + (e && e.message ? e.message : e));
-      console.log("VoiceMessage error:", e);
+      const t = errText(e);
+      copyText(t);
+      showToast("فشل: " + t.slice(0, 120));
+      console.log("VoiceMessage error:", t);
     }
   }
 
