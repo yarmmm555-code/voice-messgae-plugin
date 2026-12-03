@@ -3,6 +3,6 @@
   "description": "Send an audio file from your device as a real Discord voice message.",
   "authors": [{ "name": "2p9 3mk", "id": "0" }],
   "main": "index.js",
-  "version": "1.0.2",
-  "hash": "b840b4a64f40dc525b8358464f4744369b75c6510e6099396a597373152dd76c"
+  "version": "1.0.3",
+  "hash": "da59b30ad3d45a3c847e31f3d21fd045ae1140c3c52a5b23e58bb516234563ed"
 }
