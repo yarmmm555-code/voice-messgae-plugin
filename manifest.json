@@ -3,6 +3,6 @@
   "description": "Send an attached audio file as a real Discord voice message.",
   "authors": [{ "name": "2p9 3mk", "id": "0" }],
   "main": "index.js",
-  "version": "1.1.0",
-  "hash": "ad9f61d5f5c5aad273afc1f8d5cd29c7b64c2fdbf4b3b6cc980e597a5d993ce2"
+  "version": "1.1.2",
+  "hash": "cea955fee8dc30d4d1e1ece5e01d348d5ed26938985ce8152a95a7cc3060ca18"
 }
