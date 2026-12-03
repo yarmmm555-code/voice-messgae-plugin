@@ -4,8 +4,10 @@
   const findByStoreName = metro.findByStoreName;
   const { registerCommand } = vendetta.commands;
   const { showToast } = vendetta.ui.toasts;
+  const storage = vendetta.plugin.storage;
 
   const IS_VOICE_MESSAGE_FLAG = 1 << 13;
+  const AUDIO_RE = /\.(ogg|opus|mp3|m4a|wav|aac|flac)$/i;
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
   function toBase64(bytes) {
@@ -59,6 +61,14 @@
     return { store, error: "none" };
   }
 
+  function estimateDuration(upload) {
+    const size =
+      upload &&
+      ((upload.item && upload.item.file && upload.item.file.size) ||
+        (upload.file && upload.file.size));
+    return size ? Math.max(1, Math.round(size / 12000)) : 10;
+  }
+
   async function sendAsVoice(channelId) {
     const { upload, error } = getPending(channelId);
     if (!upload) {
@@ -88,11 +98,6 @@
       }
       if (!upload.uploadedFilename) throw new Error("upload not completed");
 
-      const size =
-        (upload.item && upload.item.file && upload.item.file.size) ||
-        (upload.file && upload.file.size);
-      const duration = size ? Math.max(1, Math.round(size / 12000)) : 10;
-
       await RestAPI.post({
         url: "/channels/" + channelId + "/messages",
         body: {
@@ -106,7 +111,7 @@
               filename: upload.filename || "voice-message.ogg",
               uploaded_filename: upload.uploadedFilename,
               waveform: fakeWaveform(),
-              duration_secs: duration,
+              duration_secs: estimateDuration(upload),
             },
           ],
         },
@@ -121,18 +126,70 @@
     }
   }
 
+  let unpatchSend;
+
+  function patchSend() {
+    const RestAPI = findByProps("getAPIBaseURL", "get");
+    if (!RestAPI) return false;
+    unpatchSend = vendetta.patcher.before("post", RestAPI, (args) => {
+      try {
+        if (!storage.enabled) return;
+        const req = args && args[0];
+        if (!req || typeof req.url !== "string") return;
+        const m = /^\/channels\/(\d+)\/messages$/.exec(req.url);
+        if (!m) return;
+        const body = req.body;
+        if (!body || !body.attachments || body.attachments.length !== 1) return;
+        const a = body.attachments[0];
+        if (!AUDIO_RE.test(String(a.filename || ""))) return;
+        const p = getPending(m[1]);
+        a.waveform = fakeWaveform();
+        a.duration_secs = estimateDuration(p.upload);
+        body.flags = (body.flags || 0) | IS_VOICE_MESSAGE_FLAG;
+        body.content = "";
+      } catch (e) {
+        console.log("VoiceMessage patch error:", e);
+      }
+    });
+    return true;
+  }
+
+  function Settings() {
+    const React = vendetta.metro.common.React;
+    try { vendetta.storage.useProxy(storage); } catch (e) {}
+    const label = "تحويل الملفات الصوتية إلى رسائل صوتية";
+    const sub = "فعّلها قبل إرسال فويس، واقفلها لإرسال الصوت كملف عادي";
+    const Forms = (vendetta.ui.components && vendetta.ui.components.Forms) || {};
+    if (Forms.FormSection && Forms.FormSwitchRow) {
+      return React.createElement(
+        Forms.FormSection,
+        { title: "Voice Message" },
+        React.createElement(Forms.FormSwitchRow, {
+          label: label,
+          subLabel: sub,
+          value: !!storage.enabled,
+          onValueChange: (v) => { storage.enabled = v; },
+        })
+      );
+    }
+    const RN = vendetta.metro.common.ReactNative;
+    return React.createElement(
+      RN.View,
+      { style: { padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" } },
+      React.createElement(RN.Text, { style: { color: "#999", flex: 1, marginRight: 12 } }, label + "\n" + sub),
+      React.createElement(RN.Switch, {
+        value: !!storage.enabled,
+        onValueChange: (v) => { storage.enabled = v; },
+      })
+    );
+  }
+
   function debugReport(channelId) {
     const lines = [];
+    lines.push("enabled: " + !!storage.enabled);
     try {
-      const s = findByStoreName("UploadAttachmentStore");
-      lines.push("store: " + !!s);
-      if (s) {
-        lines.push("methods: " + Object.getOwnPropertyNames(Object.getPrototypeOf(s)).join("/"));
-      }
-    } catch (e) {
-      lines.push("store error: " + e);
-    }
-    try {
+      lines.push("patched: " + !!unpatchSend);
+      lines.push("RestAPI: " + !!findByProps("getAPIBaseURL", "get"));
       const p = getPending(channelId);
       if (p.upload) {
         const u = p.upload;
@@ -142,12 +199,7 @@
         lines.push("pending: " + p.error);
       }
     } catch (e) {
-      lines.push("pending error: " + e);
-    }
-    try {
-      lines.push("RestAPI: " + !!findByProps("getAPIBaseURL", "get"));
-    } catch (e) {
-      lines.push("RestAPI error: " + e);
+      lines.push("error: " + e);
     }
     return lines.join("\n");
   }
@@ -171,6 +223,8 @@
 
   return {
     onLoad: () => {
+      if (storage.enabled === undefined) storage.enabled = false;
+      patchSend();
       unregisterCommand = cmd(
         "voicenote",
         "حوّل الملف الصوتي المرفق إلى رسالة صوتية",
@@ -181,18 +235,15 @@
       unregisterDebug = cmd("voicedebug", "debug report (copies to clipboard)", (args, ctx) => {
         const report = debugReport(ctx.channel.id);
         console.log(report);
-        try {
-          const clip = findByProps("setString");
-          if (clip) clip.setString(report);
-          showToast("Report copied");
-        } catch (e) {
-          showToast("Report failed: " + e);
-        }
+        copyText(report);
+        showToast("Report copied");
       });
     },
     onUnload: () => {
+      if (unpatchSend) unpatchSend();
       if (unregisterCommand) unregisterCommand();
       if (unregisterDebug) unregisterDebug();
     },
+    settings: Settings,
   };
 })()
