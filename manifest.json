@@ -1,7 +1,8 @@
 {
   "name": "Voice Message From Gallery",
   "description": "Send an audio file from your device as a real Discord voice message.",
-  "authors": [{ "name": "You" }],
+  "authors": [{ "name": "You", "id": "0" }],
   "main": "index.js",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "hash": "90654cbc083c14213cef0fb7d4e17cda398e16fe1dbe10737b9ed7bffcedfc7d"
 }
