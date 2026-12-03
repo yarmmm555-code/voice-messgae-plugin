@@ -1,0 +1,7 @@
+{
+  "name": "Voice Message From Gallery",
+  "description": "Send an audio file from your device as a real Discord voice message.",
+  "authors": [{ "name": "You" }],
+  "main": "index.js",
+  "version": "1.0.0"
+}
