@@ -94,6 +94,46 @@
       try { m = findByProps(...p); } catch (e) {}
       lines.push("props " + p.join("+") + ": " + (m ? Object.keys(m).slice(0, 10).join("/") : "no"));
     }
+    try {
+      const CU = findByProps("CloudUpload");
+      const C = CU && CU.CloudUpload;
+      if (C) {
+        lines.push("CloudUpload proto: " + Object.getOwnPropertyNames(C.prototype).join("/"));
+        lines.push("CloudUpload ctor: " + String(C).slice(0, 500));
+        lines.push("CloudUploadStatus: " + JSON.stringify(CU.CloudUploadStatus));
+      }
+    } catch (e) {
+      lines.push("CU error: " + e);
+    }
+    try {
+      const RN2 = findByProps("NativeModules");
+      const NM2 = (RN2 && RN2.NativeModules) || {};
+      const k2 = Object.keys(NM2).filter((k) => /doc|pick|file|upload|audio|media|share|dcd/i.test(k));
+      lines.push("NM2: " + k2.slice(0, 60).join(", "));
+    } catch (e) {
+      lines.push("NM2 error: " + e);
+    }
+    try {
+      const mods = vendetta.metro.modules || globalThis.modules || {};
+      const re = /^(pickDocument|pickSingle|pickMultiple|openDocumentPicker|launchDocumentPicker|uploadLocalFiles|uploadFiles|promptToUpload|uploadAttachments|getDocumentAsync)$/;
+      let found = 0;
+      for (const id of Object.keys(mods)) {
+        if (found > 15) break;
+        const m = mods[id];
+        if (!m || !m.isInitialized) continue;
+        const ex = m.publicModule && m.publicModule.exports;
+        if (!ex) continue;
+        for (const holder of [ex, ex.default]) {
+          if (!holder) continue;
+          let ks;
+          try { ks = Object.keys(holder).filter((k) => re.test(k)); } catch (e) { continue; }
+          if (ks.length) { found++; lines.push("mod " + id + ": " + ks.join("/")); }
+        }
+      }
+      lines.push("scan found: " + found);
+    } catch (e) {
+      lines.push("scan error: " + e);
+    }
     return lines.join("\n");
   }
 
