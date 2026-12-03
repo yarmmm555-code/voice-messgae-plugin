@@ -1,4 +1,4 @@
-
+{
   "name": "Voice Message From Gallery",
   "description": "Send an audio file from your device as a real Discord voice message.",
   "authors": [{ "name": "2p9 3mk", "id": "0" }],
